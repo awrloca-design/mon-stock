@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Bloque toute connexion réseau : rien ne peut sortir de l'appareil -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mon stock">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#f6f3ee">
+<title>Mon stock</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fffdfa;--ink:#2b2925;--mut:#736e65;--line:#e7e1d7;--soft:#eee9e0;--green:#2f7a52;--greenbg:#e4f1e8;--red:#b4473d;--redbg:#f8e6e3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+main{max-width:980px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px 16px}
+h1{font-size:1.8rem;letter-spacing:-.02em;line-height:1.15;margin:6px 0 14px}
+h2{font-size:1.05rem;margin:0 0 10px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(255,253,250,.85);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--line)}
+nav button{flex:1;max-width:180px;background:none;color:var(--mut);font-size:.78rem;padding:8px 2px}
+nav button[aria-current=page]{background:var(--soft);color:var(--ink);font-weight:600}
+@media(min-width:760px){nav{top:0;bottom:auto;border:0;border-bottom:1px solid var(--line)}nav button{font-size:.95rem}body{padding:64px 0 30px}}
+button{font:inherit;border:0;border-radius:12px;padding:11px 16px;background:var(--soft);color:var(--ink);cursor:pointer;min-height:44px;transition:transform .1s ease-out}
+button:active{transform:scale(.97)}
+.primary{background:var(--ink);color:#fff}.ok{background:var(--greenbg);color:var(--green);font-weight:600}.danger{background:var(--redbg);color:var(--red)}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-height:44px}
+input[type=date]{-webkit-appearance:none;appearance:none}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+label{display:block;font-size:.82rem;color:var(--mut)}label>input,label>select,label>textarea{margin-top:4px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:760px){.kpis{grid-template-columns:repeat(3,1fr)}.list{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.kpi small{color:var(--mut);display:block}.kpi b{font-size:1.4rem;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between;flex-wrap:nowrap}
+.filters{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-bottom:12px}.filters .wide{grid-column:1/-1}
+.list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.badge{font-size:.75rem;padding:3px 9px;border-radius:99px;background:var(--soft);white-space:nowrap}.badge.v{background:var(--greenbg);color:var(--green)}
+.mut{color:var(--mut);font-size:.86rem}
+.empty{text-align:center;padding:30px 16px;color:var(--mut)}
+dialog{margin:auto auto 0;width:100%;max-width:620px;max-height:92dvh;border:0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);padding:18px 16px calc(18px + env(safe-area-inset-bottom));overflow:auto}
+@media(min-width:760px){dialog{margin:auto;border-radius:22px}}
+dialog::backdrop{background:rgba(40,36,30,.4)}
+dialog[open]{animation:up .3s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}button{transition:none}}
+.full{grid-column:1/-1}
+[hidden]{display:none!important}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:14px;text-align:center;z-index:9}
+svg{width:100%;height:auto;display:block}svg text{font-size:11px;fill:var(--mut)}
+#add{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:4;min-height:56px;padding:0 22px;border-radius:28px;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+nav button{min-height:52px}article .row button{flex:1;min-height:48px}
+body{padding-bottom:calc(170px + env(safe-area-inset-bottom));touch-action:manipulation;overflow-x:hidden}
+@media(min-width:760px){body{padding-bottom:110px}#add{bottom:24px}}
+.more{width:100%;margin-top:12px}
+</style>
+</head>
+<body>
+<nav id="nav">
+ <button data-tab="dash">Tableau de bord</button>
+ <button data-tab="stock">Stock / Articles</button>
+ <button data-tab="tx">Transactions</button>
+ <button data-tab="set">Paramètres</button>
+</nav>
+<main>
+ <section id="dash">
+  <h1>Tableau de bord</h1>
+  <div class="filters"><label>Année<select id="dYear"></select></label><label>Mois<select id="dMonth"></select></label></div>
+  <div class="grid kpis" id="kpis"></div>
+  <div class="card" style="margin-top:12px"><h2 id="chartTitle">Bénéfice net par mois</h2><div id="chart"></div></div>
+ </section>
+
+ <section id="stock" hidden>
+  <div class="row between"><h1>Stock</h1><button class="primary" id="add">+ Ajouter</button></div>
+  <div class="filters">
+   <input class="wide" id="q" type="search" placeholder="Rechercher un article" aria-label="Rechercher">
+   <select id="fStatus" aria-label="Statut"></select>
+   <select id="fCat" aria-label="Catégorie"></select>
+   <label class="wide">Mois (achat ou vente)<select id="fMonth"></select></label>
+  </div>
+  <div class="list" id="list"></div><button type="button" class="more" id="moreList">Afficher plus</button>
+ </section>
+
+ <section id="tx" hidden>
+  <h1>Transactions</h1>
+  <div class="filters"><select id="tType" aria-label="Type"><option value="">Achats et ventes</option><option value="a">Achats</option><option value="v">Ventes</option></select><select id="tMonth" aria-label="Mois"></select></div>
+  <div class="card" id="txList"></div><button type="button" class="more" id="moreTx">Afficher plus</button>
+ </section>
+
+ <section id="set" hidden>
+  <h1>Paramètres</h1>
+  <div class="card">
+   <h2>Sauvegarde</h2>
+   <p class="mut" id="lastBackup"></p>
+   <div class="row" style="margin-top:10px"><button class="primary" id="expJson">Sauvegarder (JSON)</button><button id="expCsv">Exporter en CSV (Excel)</button></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+   <h2>Restaurer une sauvegarde</h2>
+   <p class="mut">Choisis un fichier JSON créé par cette application.</p>
+   <input type="file" id="imp" accept=".json,application/json" style="margin-top:10px">
+  </div>
+  <div class="card" style="margin-top:12px">
+   <h2>Confidentialité</h2>
+   <p class="mut">Tes données restent dans ce navigateur. Elles ne sont pas chiffrées : toute personne qui utilise ton appareil déverrouillé peut les voir. Effacer les données du navigateur les supprime, d'où l'intérêt des sauvegardes.</p>
+   <button class="danger" id="wipe" style="margin-top:10px">Tout effacer</button>
+  </div>
+ </section>
+</main>
+
+<dialog id="dlg">
+ <form id="form" novalidate>
+  <h2 id="dlgTitle"></h2>
+  <div class="grid">
+   <label class="full">Nom / titre *<input name="name" maxlength="120"></label>
+   <label>Catégorie<select name="cat"></select></label>
+   <label>Taille / état<input name="size" placeholder="M, très bon état"></label>
+   <label>Date d'achat<input type="date" name="buyDate"></label>
+   <label>Prix d'achat (€) *<input name="buy" inputmode="decimal" placeholder="0,00"></label>
+   <label>Frais annexes (€)<input name="fees" inputmode="decimal" placeholder="port, pressing…"></label>
+   <label>Prix estimé / affiché (€)<input name="est" inputmode="decimal"></label>
+   <label>Statut<select name="status"></select></label>
+   <label>Plateforme<input name="platform" list="platforms"></label>
+   <div class="full grid card" id="saleBox">
+    <h2 class="full" style="margin:0">Vente</h2>
+    <label>Date de vente<input type="date" name="saleDate"></label>
+    <label>Prix de vente réel (€) *<input name="sale" inputmode="decimal"></label>
+    <label class="full">Frais de vente / boost (€)<input name="saleFees" inputmode="decimal"></label>
+    <p class="full" id="preview" aria-live="polite"></p>
+   </div>
+   <label class="full">Notes<textarea name="notes" rows="3"></textarea></label>
+  </div>
+  <p class="neg" id="err" role="alert" style="margin:10px 0"></p>
+  <div class="row between">
+   <button type="button" class="danger" id="del">Supprimer</button>
+   <div class="row"><button type="button" id="cancel">Annuler</button><button type="button" class="primary" id="ok">Enregistrer</button></div>
+  </div>
+ </form>
+</dialog>
+<datalist id="platforms"><option value="Vinted"><option value="Leboncoin"><option value="eBay"><option value="Vestiaire Collective"></datalist>
+<dialog id="ask"><p id="askText" style="margin-bottom:14px"></p><div class="row" style="justify-content:flex-end"><button type="button" id="askNo">Annuler</button><button type="button" class="primary" id="askYes">Confirmer</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const KEY='monStock.v1', CATS=['Vêtements','Chaussures','Accessoires','Jeux vidéo / Tech','Autre'], STATUS=['En stock','En ligne','Réservé','Vendu'];
+const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const $=s=>document.querySelector(s), form=$('#form'), F=form.elements;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n);
+const pct=n=>n==null?'—':n.toLocaleString('fr-FR',{maximumFractionDigits:1})+' %';
+const sign=n=>n<0?'neg':n>0?'pos':'';
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const frDate=d=>d?d.split('-').reverse().join('/'):'';
+const monthLabel=m=>MONTHS[+m.slice(5)-1]+' '+m.slice(0,4);
+const num=v=>{const s=String(v??'').replace(/[\s€]/g,'').replace(',','.');if(!s)return 0;const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n*100)/100:NaN};
+const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/* ---------- Données ---------- */
+function clean(a){ // valide un article (saisi, stocké ou importé)
+ if(!a||typeof a!=='object'||!String(a.name||'').trim())return null;
+ const n=v=>num(v)||0, sold=a.status==='Vendu';
+ return {id:String(a.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8)),name:String(a.name).trim(),cat:CATS.includes(a.cat)?a.cat:'Autre',size:String(a.size||''),buyDate:isDate(a.buyDate)?a.buyDate:'',periode:/^\d{4}-\d{2}$/.test(a.periode)?a.periode:'',buy:n(a.buy),fees:n(a.fees),est:n(a.est),status:STATUS.includes(a.status)?a.status:'En stock',platform:String(a.platform||'Vinted'),notes:String(a.notes||''),saleDate:sold&&isDate(a.saleDate)?a.saleDate:'',sale:sold?n(a.sale):0,saleFees:sold?n(a.saleFees):0};
+}
+let items=[], meta={}, locked=false;
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);items=d.items.map(clean).filter(Boolean);meta=d.meta||{};if(items.length!==d.items.length)throw 0}}
+catch(e){locked=true;setTimeout(()=>ask("Impossible de lire les données de ce navigateur. Rien ne sera écrasé. Ouvre l'application dans un autre navigateur ou contacte la personne qui t'aide.",true),50)}
+function save(next){
+ if(locked){toast('Enregistrement impossible : stockage illisible');return false}
+ try{localStorage.setItem(KEY,JSON.stringify({items:next,meta}));items=next;return true}
+ catch(e){toast("Échec : le navigateur refuse d'enregistrer (navigation privée ?)");return false}
+}
+const cost=a=>a.buy+a.fees;
+const profit=a=>Math.round((a.sale-cost(a)-a.saleFees)*100)/100;
+const margin=a=>cost(a)>0?profit(a)/cost(a)*100:null;
+const days=a=>a.saleDate&&a.buyDate?Math.round((Date.parse(a.saleDate)-Date.parse(a.buyDate))/864e5):null;
+// mois d'un achat / d'une vente : la date si elle existe, sinon le mois de l'onglet Excel
+const bm=a=>a.buyDate?a.buyDate.slice(0,7):a.periode||'';
+const sm=a=>a.status!=='Vendu'?'':a.saleDate?a.saleDate.slice(0,7):a.periode||'';
+const sum=(l,f)=>l.reduce((t,a)=>t+f(a),0);
+// Question affichée dans la page (les fenêtres du navigateur sont bloquées dans certains affichages)
+function ask(text,info){return new Promise(res=>{const d=$('#ask');$('#askText').textContent=text;$('#askNo').hidden=!!info;$('#askYes').textContent=info?'OK':'Confirmer';
+ const done=v=>{d.close();res(v)};$('#askYes').onclick=()=>done(true);$('#askNo').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};d.showModal()})}
+
+/* ---------- Affichage ---------- */
+function options(sel,list,first){const v=sel.value;sel.innerHTML=(first?`<option value="">${first}</option>`:'')+list.map(o=>{const[val,txt]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}">${esc(txt)}</option>`}).join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
+const allMonths=()=>[...new Set(items.flatMap(a=>[bm(a),sm(a)].filter(Boolean)))].sort().reverse();
+
+function renderDash(){
+ const years=[...new Set([today().slice(0,4),...allMonths().map(m=>m.slice(0,4))])].sort().reverse();
+ options($('#dYear'),years,'Tout');
+ const y=$('#dYear').value;
+ options($('#dMonth'),MONTHS.map((m,i)=>[String(i+1).padStart(2,'0'),m]),'Toute l\'année');
+ $('#dMonth').disabled=!y; if(!y)$('#dMonth').value='';
+ const m=$('#dMonth').value, p=y?(m?y+'-'+m:y):'';
+ const sold=items.filter(a=>a.status==='Vendu'&&sm(a).startsWith(p)), bought=items.filter(a=>bm(a).startsWith(p)), stock=items.filter(a=>a.status!=='Vendu');
+ const net=sum(sold,profit), margins=sold.map(margin).filter(v=>v!=null), noEst=stock.filter(a=>!a.est).length;
+ const k=(t,v,c='',note='')=>`<div class="card kpi"><small>${t}</small><b class="${c}">${v}</b>${note?`<small>${note}</small>`:''}</div>`;
+ $('#kpis').innerHTML=
+  k("Chiffre d'affaires",eur(sum(sold,a=>a.sale)))+
+  k('Dépenses',eur(sum(bought,cost)+sum(sold,a=>a.saleFees)),'neg','achats + tous les frais')+
+  k('Bénéfice net',eur(net),sign(net),'sur les articles vendus')+
+  k('Marge moyenne',pct(margins.length?sum(margins,v=>v)/margins.length:null),margins.length?sign(sum(margins,v=>v)):'')+
+  k('Valeur du stock',eur(sum(stock,a=>a.est)),'',noEst?noEst+' sans prix estimé':'aujourd\'hui')+
+  k('En stock / vendus',stock.length+' / '+sold.length,'','stock actuel / ventes de la période');
+ chart(y);
+}
+function chart(y){
+ const now=today(), list=[];
+ if(y)for(let i=1;i<=12;i++)list.push(y+'-'+String(i).padStart(2,'0'));
+ else{let[a,b]=[+now.slice(0,4),+now.slice(5,7)];for(let i=0;i<12;i++){list.unshift(a+'-'+String(b).padStart(2,'0'));if(!--b){b=12;a--}}}
+ $('#chartTitle').textContent='Bénéfice net par mois'+(y?' en '+y:' (12 derniers mois)');
+ const vals=list.map(m=>Math.round(sum(items.filter(a=>sm(a)===m),profit)*100)/100);
+ if(!vals.some(v=>v)){$('#chart').innerHTML='<p class="empty">Aucune vente sur cette période.</p>';return}
+ const hi=Math.max(0,...vals), lo=Math.min(0,...vals), H=160, zero=20+H*hi/(hi-lo);
+ $('#chart').innerHTML=`<svg viewBox="0 0 360 215" role="img" aria-label="Bénéfice net mensuel">`+vals.map((v,i)=>{const h=Math.abs(v)/(hi-lo)*H,x=i*30+5,top=v>=0?zero-h:zero;
+  return `<rect x="${x}" y="${top}" width="20" height="${h}" rx="3" fill="${v<0?'#b4473d':'#2f7a52'}"><title>${monthLabel(list[i])} : ${eur(v)}</title></rect>${v?`<text x="${x+10}" y="${v>=0?top-4:top+h+11}" text-anchor="middle" style="font-size:8px">${Math.round(v)}</text>`:''}<text x="${x+10}" y="210" text-anchor="middle" style="font-size:9px">${'janv févr mars avr mai juin juil août sept oct nov déc'.split(' ')[+list[i].slice(5)-1]}</text>`}).join('')+`<line x1="0" x2="360" y1="${zero}" y2="${zero}" stroke="#bbb4a8"/></svg>`;
+}
+let nList=40, nTx=80;
+function renderStock(){
+ options($('#fMonth'),allMonths().map(m=>[m,monthLabel(m)]),'Tous les mois');
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const q=norm($('#q').value.trim()),s=$('#fStatus').value,c=$('#fCat').value,m=$('#fMonth').value;
+ const l=items.filter(a=>norm(a.name).includes(q)&&(!s||a.status===s)&&(!c||a.cat===c)&&(!m||bm(a)===m||sm(a)===m)).sort((a,b)=>(b.buyDate||bm(b)).localeCompare(a.buyDate||bm(a)));
+ $('#moreList').hidden=l.length<=nList;
+ $('#list').innerHTML=l.slice(0,nList).map(a=>{const v=a.status==='Vendu';return `<article class="card">
+  <div class="row between"><b>${esc(a.name)}</b><span class="badge ${v?'v':''}">${a.status}</span></div>
+  <p class="mut">${esc([a.cat,a.size,a.platform].filter(Boolean).join(' · '))}</p>
+  <p class="mut">${a.buyDate?'Acheté le '+frDate(a.buyDate):'Date d\'achat inconnue'} · coût ${eur(cost(a))}</p>
+  ${v?`<p>Vendu ${eur(a.sale)} · <b class="${sign(profit(a))}">${profit(a)>0?'+':''}${eur(profit(a))}</b> · ${pct(margin(a))}</p><p class="mut">${a.saleDate?'Le '+frDate(a.saleDate)+(days(a)==null?'':', en '+days(a)+' jour(s)'):'Date de vente inconnue'}</p>`:`<p>Prix affiché : ${a.est?eur(a.est):'—'}</p>`}
+  ${a.notes?`<p class="mut" style="white-space:pre-wrap">${esc(a.notes)}</p>`:''}
+  <div class="row" style="margin-top:8px"><button data-edit="${esc(a.id)}">Modifier</button>${v?'':`<button class="ok" data-sell="${esc(a.id)}">Vendu</button>`}</div></article>`}).join('')
+  ||`<div class="card empty">${items.length?'Aucun article ne correspond à ces filtres.':'Aucun article pour le moment. Touche « + Ajouter » pour commencer.'}</div>`;
+}
+function renderTx(){
+ options($('#tMonth'),allMonths().map(m=>[m,monthLabel(m)]),'Tous les mois');
+ const t=$('#tType').value,m=$('#tMonth').value;
+ const l=items.flatMap(a=>{const r=[{t:'a',d:a.buyDate,mo:bm(a),v:-cost(a),a,label:'Achat'}];if(a.status==='Vendu')r.push({t:'v',d:a.saleDate,mo:sm(a),v:a.sale-a.saleFees,a,label:'Vente'});return r})
+  .filter(x=>(!t||x.t===t)&&(!m||x.mo===m)).sort((a,b)=>(b.d||b.mo).localeCompare(a.d||a.mo));
+ const total=sum(l,x=>x.v);$('#moreTx').hidden=l.length<=nTx;
+ $('#txList').innerHTML=l.length?`<div class="row between" style="padding-bottom:10px"><b>Solde de trésorerie</b><b class="${sign(total)}">${eur(total)}</b></div>`+l.slice(0,nTx).map(x=>`<div class="row between" style="padding:10px 0;border-top:1px solid var(--line)"><div><b>${esc(x.a.name)}</b><div class="mut">${x.label} · ${x.d?frDate(x.d):x.mo?monthLabel(x.mo):'date inconnue'} · ${esc(x.a.platform)}${x.t==='v'&&x.a.saleFees?' · frais déduits '+eur(x.a.saleFees):''}</div></div><b class="${sign(x.v)}" style="white-space:nowrap">${x.v>0?'+':''}${eur(x.v)}</b></div>`).join(''):'<p class="empty">Aucune transaction.</p>';
+}
+function renderSet(){$('#lastBackup').textContent=meta.backup?'Dernière sauvegarde : '+frDate(meta.backup):'Aucune sauvegarde pour le moment.'}
+function render(){renderDash();renderStock();renderTx();renderSet()}
+function tab(id){for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==id;for(const b of document.querySelectorAll('nav button'))b.dataset.tab===id?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');scrollTo(0,0)}
+let timer;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,3500)}
+
+/* ---------- Formulaire ---------- */
+let editing=null, wasSold=false;
+function open(a,sell){
+ editing=a?a.id:null;wasSold=a?.status==='Vendu';form.reset();$('#err').textContent='';
+ const d=a||{cat:CATS[0],buyDate:today(),status:'En stock',platform:'Vinted'};
+ for(const k of ['name','cat','size','buyDate','status','platform','notes','saleDate'])F[k].value=d[k]||'';
+ for(const k of ['buy','fees','est','sale','saleFees'])F[k].value=d[k]?String(d[k]).replace('.',','):(a&&(k==='buy'||(k==='sale'&&d.status==='Vendu'))?'0':'');
+ if(sell)F.status.value='Vendu';
+ $('#dlgTitle').textContent=sell?'Enregistrer la vente':a?'Modifier l\'article':'Nouvel article';
+ $('#del').hidden=!a;sync();$('#dlg').showModal();
+ if(sell)F.sale.focus();
+}
+function sync(){
+ const v=F.status.value==='Vendu';$('#saleBox').hidden=!v;
+ if(!v)return;
+ if(!wasSold&&!F.saleDate.value)F.saleDate.value=today();
+ const a={buy:num(F.buy.value),fees:num(F.fees.value),sale:num(F.sale.value),saleFees:num(F.saleFees.value),buyDate:F.buyDate.value,saleDate:F.saleDate.value};
+ $('#preview').innerHTML=F.sale.value&&[a.buy,a.fees,a.sale,a.saleFees].every(Number.isFinite)?`Bénéfice net : <b class="${sign(profit(a))}">${eur(profit(a))}</b> · Marge : <b>${pct(margin(a))}</b> ${days(a)==null?'':'· '+days(a)+' jour(s)'}`:'';
+}
+form.addEventListener('input',sync);
+function submit(){
+ const a=Object.fromEntries(new FormData(form)), sold=a.status==='Vendu', err=t=>$('#err').textContent=t;
+ if(!a.name.trim())return err('Indique le nom de l\'article.');
+ if(!a.buy.trim())return err('Indique le prix d\'achat (0 si l\'article était déjà à toi).');
+ if(['buy','fees','est',...(sold?['sale','saleFees']:[])].some(k=>Number.isNaN(num(a[k]))))return err('Un montant n\'est pas valide. Exemple : 12,50');
+ if(sold&&!a.sale.trim())return err('Indique le prix de vente.');
+ if(sold&&a.saleDate&&a.buyDate&&a.saleDate<a.buyDate)return err('La vente ne peut pas précéder l\'achat.');
+ const item=clean({...a,id:editing,periode:items.find(x=>x.id===editing)?.periode});
+ if(save(editing?items.map(x=>x.id===editing?item:x):[...items,item])){$('#dlg').close();render();toast('Enregistré')}
+}
+$('#ok').onclick=submit;
+form.addEventListener('submit',e=>{e.preventDefault();submit()});
+$('#cancel').onclick=()=>$('#dlg').close();
+$('#del').onclick=async()=>{if(await ask('Supprimer définitivement cet article ?')&&save(items.filter(x=>x.id!==editing))){$('#dlg').close();render()}};
+
+/* ---------- Sauvegarde ---------- */
+async function download(name,text,type){
+ const file=new File([text],name,{type});
+ if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){
+  try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return false}
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);return true;
+}
+$('#expJson').onclick=async()=>{if(await download(`sauvegarde-stock-${today()}.json`,JSON.stringify({app:'monStock',version:1,items},null,2),'application/json')){meta.backup=today();save(items);renderSet()}};
+$('#expCsv').onclick=()=>{
+ const cell=v=>{let s=String(v??'');if(typeof v==='number')s=s.replace('.',',');else if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const head=['Nom','Catégorie','Taille / État','Date achat','Prix achat','Frais annexes','Statut','Plateforme','Prix estimé','Date vente','Prix vente','Frais vente','Bénéfice net','Marge %','Jours de vente','Notes'];
+ const rows=items.map(a=>{const v=a.status==='Vendu';return [a.name,a.cat,a.size,a.buyDate,a.buy,a.fees,a.status,a.platform,a.est,a.saleDate,v?a.sale:'',v?a.saleFees:'',v?profit(a):'',v&&margin(a)!=null?Math.round(margin(a)*10)/10:'',v?days(a):'',a.notes]});
+ download(`stock-${today()}.csv`,'\ufeff'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv');
+};
+$('#imp').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  const d=JSON.parse(await f.text());if(d.app!=='monStock'||!Array.isArray(d.items))throw 0;
+  const next=d.items.map(clean);if(next.some(x=>!x))throw 0;
+  if(await ask(`Remplacer les ${items.length} article(s) actuels par les ${next.length} du fichier ?`)){locked=false;if(save(next)){render();toast('Sauvegarde restaurée')}}
+ }catch(x){ask("Ce fichier n'est pas une sauvegarde valide. Rien n'a été modifié.",true)}
+ e.target.value='';
+};
+$('#wipe').onclick=async()=>{if(await ask('Effacer toutes les données ?')&&await ask('Dernière confirmation : cette action est irréversible.')){locked=false;meta={};if(save([]))render()}};
+
+/* ---------- Démarrage ---------- */
+options(F.cat,CATS);options(F.status,STATUS);options($('#fStatus'),STATUS,'Tous les statuts');options($('#fCat'),CATS,'Toutes catégories');
+$('#nav').onclick=e=>e.target.dataset.tab&&tab(e.target.dataset.tab);
+$('#add').onclick=()=>open();
+$('#list').onclick=e=>{const{edit,sell}=e.target.dataset,a=items.find(x=>x.id===(edit||sell));if(a)open(a,!!sell)};
+for(const id of ['dYear','dMonth'])$('#'+id).onchange=renderDash;
+for(const id of ['fStatus','fCat','fMonth'])$('#'+id).onchange=()=>{nList=40;renderStock()};
+$('#q').oninput=()=>{nList=40;renderStock()};
+for(const id of ['tType','tMonth'])$('#'+id).onchange=()=>{nTx=80;renderTx()};
+$('#moreList').onclick=()=>{nList+=40;renderStock()};
+$('#moreTx').onclick=()=>{nTx+=80;renderTx()};
+addEventListener('storage',()=>location.reload());
+render();tab('dash');
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
